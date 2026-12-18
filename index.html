@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tulla380 — A380s at Tullamarine</title>
+<meta name="description" content="Live A380 arrivals and departures at Melbourne Airport (Tullamarine), with runway and spotting info.">
+<meta name="theme-color" content="#141210">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --paper:#faf8f3; --ink:#1a1714; --muted:#6f6a61; --faint:#a39c90;
+    --rule:#e3ddd2; --accent:#d94f16; --good:#177245;
+    --ek:#c8102e; --sq:#9a7b2d;
+  }
+  [data-theme="dark"]{
+    --paper:#141210; --ink:#f2ede4; --muted:#a49c8f; --faint:#6b655b;
+    --rule:#2c2822; --accent:#ff6a2b; --good:#3fb97a;
+    --ek:#e33; --sq:#c9a44a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:"Inter",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-feature-settings:"tnum" 1,"cv05" 1;
+    -webkit-font-smoothing:antialiased;
+  }
+  main{max-width:640px; margin:0 auto; padding:26px 22px 56px}
+  a{color:inherit}
+  button{font:inherit; color:inherit; background:none; border:none; padding:0; cursor:pointer}
+
+  .mast{display:flex; justify-content:space-between; align-items:flex-end; gap:16px;
+        border-bottom:3px solid var(--ink); padding-bottom:12px}
+  .logo{font-size:24px; font-weight:800; letter-spacing:-.03em; line-height:1}
+  .logo em{font-style:normal; color:var(--accent)}
+  .logo-sub{font-size:12.5px; color:var(--muted); margin-top:5px}
+  .mast-meta{text-align:right; font-size:12.5px; color:var(--muted); line-height:1.65; white-space:nowrap}
+  .mast-meta .clock{color:var(--ink); font-weight:600}
+  .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--faint); margin-right:5px; vertical-align:1px}
+  .dot.live{background:var(--good)}
+  .dot.stale{background:var(--accent)}
+
+  .kicker{font-size:11.5px; font-weight:600; letter-spacing:.16em; text-transform:uppercase;
+          color:var(--muted); margin:30px 0 8px}
+  .hero-flight{font-size:clamp(54px,15vw,76px); font-weight:800; letter-spacing:-.035em; line-height:.98}
+  .hero-flight .airline{font-size:.34em; font-weight:600; letter-spacing:-.01em; color:var(--muted); margin-left:.35em}
+  .hero-route{font-size:18px; margin-top:10px}
+  .hero-route b{font-weight:700}
+  .hero-route .arrow{color:var(--accent); font-weight:700; padding:0 2px}
+  .hero-route .reg{color:var(--muted); font-size:15px}
+  .countdown{font-size:clamp(42px,12vw,58px); font-weight:700; letter-spacing:-.03em;
+             line-height:1.05; margin-top:22px; font-variant-numeric:tabular-nums}
+  .countdown small{display:block; font-size:13px; font-weight:600; letter-spacing:.02em;
+                   color:var(--muted); margin-top:4px}
+  .sentence{font-size:16.5px; line-height:1.6; margin:16px 0 0; max-width:36ch}
+  .sentence b{font-weight:700}
+  .sentence .late{color:var(--accent); font-weight:700}
+  .hero-links{margin-top:18px; font-size:14px; font-weight:600}
+  .hero-links a{text-decoration:none; border-bottom:2px solid var(--rule); padding-bottom:2px; margin-right:22px}
+  .hero-links a:active{border-color:var(--accent)}
+
+  section{margin-top:38px}
+  .sec-head{display:flex; justify-content:space-between; align-items:baseline;
+            border-top:1px solid var(--ink); padding-top:14px; margin-bottom:6px}
+  .sec-head h2{font-size:17px; font-weight:800; letter-spacing:-.01em; margin:0}
+  .sec-head span{font-size:12.5px; color:var(--muted)}
+
+  /* Split-flap board */
+  .board{background:#111110; color:#f2f0ea; border-radius:14px; padding:16px 14px 8px;
+         margin-top:10px; box-shadow:0 10px 30px rgba(20,16,10,.25);
+         font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .board-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px}
+  .board-head .bt{font-size:13px; font-weight:700; letter-spacing:.2em}
+  .board-head .bs{font-size:9.5px; letter-spacing:.16em; color:#9a958a}
+  .board-cols{display:grid; grid-template-columns:78px 1fr 62px 86px; gap:6px;
+              font-size:9px; letter-spacing:.16em; color:#8f8a7f;
+              padding:0 2px 7px; border-bottom:1px solid #2c2c2a}
+  .brow{display:grid; grid-template-columns:78px 1fr 62px 86px; gap:6px; align-items:center;
+        width:100%; text-align:left; padding:9px 2px; border-bottom:1px solid #232321; position:relative}
+  .brow.next::before{content:""; position:absolute; left:-8px; top:9px; bottom:9px; width:3px; background:#ff6a2b}
+  .brow.past{opacity:.35}
+  .cells{display:flex; gap:2px}
+  .cell{position:relative; width:11px; height:20px; flex:none; border-radius:2px; overflow:hidden;
+        background:linear-gradient(#30302e 49%,#1a1a19 50%,#282826 51%)}
+  .cell span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+             font-size:12.5px; font-weight:700; color:#f5f3ec}
+  .cell.flip span{animation:flap .36s ease-in-out both}
+  @keyframes flap{0%{transform:rotateX(0)}45%{transform:rotateX(-88deg); opacity:.3}
+                  55%{transform:rotateX(88deg); opacity:.3}100%{transform:rotateX(0)}}
+  .broute{font-size:11.5px; font-weight:700; letter-spacing:.08em; white-space:nowrap; overflow:hidden}
+  .broute .bdir{display:block; font-size:9px; letter-spacing:.18em; margin-top:3px; font-weight:700}
+  .broute .bdir.arr{color:#7dd87d} .broute .bdir.dep{color:#ffb02e}
+  .btime .cell span{color:#ffd98a}
+  .bstatus{font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; line-height:1.5}
+  .bstatus .late{color:#ffb02e} .bstatus .good{color:#7dd87d}
+  .bstatus .bsub{display:block; color:#9a958a; font-size:9.5px; letter-spacing:.1em}
+  .board .detail{padding:4px 2px 16px; border-bottom:1px solid #232321; color:#b8b2a6}
+  .board .detail b{color:#f2f0ea}
+  .board .detail a{color:#f2f0ea; border-bottom-color:#3a3a37}
+  @media (max-width:420px){
+    .board-cols,.brow{grid-template-columns:70px 1fr 56px 78px}
+    .cell{width:10px} .cell span{font-size:11.5px}
+    .broute{font-size:10.5px}
+  }
+  @media (prefers-reduced-motion:reduce){ .cell.flip span{animation:none} }
+  .wind{font-size:16px; line-height:1.65; margin:10px 0 0; max-width:42ch}
+  .wind b{font-weight:700}
+  figure{margin:22px 0 0}
+  #map{height:360px; width:100%; background:var(--rule); z-index:0}
+  [data-theme="dark"] .leaflet-tile-pane{filter:invert(88%) hue-rotate(185deg) saturate(.55) brightness(.92) contrast(.95)}
+  .leaflet-container{font-family:inherit}
+  .spot-label{background:transparent; border:none; box-shadow:none;
+    font-size:12px; font-weight:700; color:var(--ink);
+    text-shadow:0 1px 3px var(--paper),0 -1px 3px var(--paper),1px 0 3px var(--paper),-1px 0 3px var(--paper)}
+  .spot-label::before{display:none}
+  .rwy-label{background:transparent; border:none; box-shadow:none;
+    font-size:12px; font-weight:800; color:var(--muted)}
+  .rwy-label::before{display:none}
+  .leaflet-control-attribution{font-size:9.5px !important; background:transparent !important; color:var(--muted) !important}
+  .leaflet-control-attribution a{color:var(--muted) !important}
+  .leaflet-bar{border:1px solid var(--rule) !important; box-shadow:none !important}
+  .leaflet-bar a{background:var(--paper) !important; color:var(--ink) !important; border-color:var(--rule) !important}
+  figcaption{font-size:12.5px; color:var(--muted); margin-top:8px; line-height:1.55}
+  .rwy-pick{font-size:13.5px; color:var(--muted); margin-top:16px}
+  .rwy-pick button{font-weight:600; color:var(--muted); padding:6px 2px; margin-right:14px;
+                   border-bottom:2px solid transparent}
+  .rwy-pick button.on{color:var(--ink); border-color:var(--accent)}
+  .spots{margin-top:8px}
+  .spot{display:flex; justify-content:space-between; align-items:baseline; gap:14px;
+        padding:14px 0; border-bottom:1px solid var(--rule); text-decoration:none}
+  .spot .name{font-size:15.5px; font-weight:600}
+  .spot .name .best{color:var(--accent); font-weight:700}
+  .spot .for{font-size:13px; color:var(--muted); text-align:right; flex:none}
+
+  footer{margin-top:44px; border-top:1px solid var(--ink); padding-top:16px;
+         font-size:13px; line-height:1.7; color:var(--muted)}
+  footer a{color:var(--ink); font-weight:600; text-decoration:none; border-bottom:1px solid var(--rule)}
+  .foot-actions{margin-top:14px; font-size:14px; font-weight:600; color:var(--ink)}
+  .foot-actions button{margin-right:24px; padding:6px 0; border-bottom:2px solid var(--rule)}
+  #editor{display:none; margin-top:20px}
+  #editor.open{display:block}
+  #editor label{display:block; font-size:12.5px; font-weight:600; color:var(--muted); margin:14px 0 4px}
+  #editor input,#editor select{width:100%; font:inherit; font-size:16px; color:var(--ink);
+    background:transparent; border:none; border-bottom:1.5px solid var(--rule);
+    padding:8px 0; border-radius:0; outline:none}
+  #editor input:focus,#editor select:focus{border-color:var(--accent)}
+  #editor .cols{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  #editor .save{margin-top:20px; font-weight:700; color:var(--accent); font-size:15px}
+  #editor .reset{margin-top:20px; margin-left:24px; font-weight:600; color:var(--muted); font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <header class="mast">
+    <div>
+      <div class="logo">Tulla<em>380</em></div>
+      <div class="logo-sub">A380s at Tullamarine</div>
+    </div>
+    <div class="mast-meta">
+      <div><span class="clock" id="clock">--:--</span> <span id="tz">AEDT</span> · <span id="date">—</span></div>
+      <div><span class="dot" id="live-dot"></span><span id="live-age">checking live data…</span></div>
+    </div>
+  </header>
+
+  <div id="hero"></div>
+
+  <section>
+    <div class="sec-head"><h2>Today at Tullamarine</h2><span id="sched-note"></span></div>
+    <div id="timetable"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Airfield</h2><span>YMML · Melbourne</span></div>
+    <p class="wind" id="wind">Reading the wind…</p>
+    <figure>
+      <div id="map" role="img" aria-label="Map of Melbourne Airport, its runways and spotting locations"></div>
+      <figcaption id="fig-caption">The airport and the spotting spots, on real roads. The orange marker is the spot that suits the runway in use; tap a marker for directions.</figcaption>
+    </figure>
+    <div class="rwy-pick" id="rwy-pick">
+      Runway in use:
+      <button data-rwy="AUTO" class="on">Auto (wind)</button><button data-rwy="16">16</button><button data-rwy="34">34</button><button data-rwy="27">27</button><button data-rwy="09">09</button>
+    </div>
+    <div class="spots" id="spots"></div>
+  </section>
+
+  <footer>
+    <p>Split-flap edition. Live positions come from community ADS-B receivers via
+      <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>,
+      <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a> and
+      <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb.com</a>,
+      refreshed about every ten minutes. Coverage has gaps over the Indian Ocean and the outback,
+      so a flight can drop out and reappear — last-seen positions are marked as such.
+      ETAs are estimates from live position and speed, not airline times, and there's no gate or
+      cancellation information. Weather from Open-Meteo, map © OpenStreetMap contributors. Confirm with the airline before heading out.</p>
+    <div class="foot-actions">
+      <button id="theme-btn">Night</button>
+      <button id="edit-btn">Edit schedule</button>
+      <button id="refresh-btn">Refresh now</button>
+    </div>
+    <form id="editor">
+      <div class="cols">
+        <div><label for="f-flight">Flight</label><input id="f-flight" placeholder="EK406" autocomplete="off"></div>
+        <div><label for="f-time">Time (Melbourne)</label><input id="f-time" type="time"></div>
+      </div>
+      <div class="cols">
+        <div><label for="f-type">Movement</label>
+          <select id="f-type"><option value="ARR">Arrival</option><option value="DEP">Departure</option></select></div>
+        <div><label for="f-city">Other city</label><input id="f-city" placeholder="Dubai" autocomplete="off"></div>
+      </div>
+      <div class="cols">
+        <div><label for="f-airline">Airline</label><input id="f-airline" placeholder="Emirates" autocomplete="off"></div>
+        <div><label for="f-iata">Airport code</label><input id="f-iata" placeholder="DXB" autocomplete="off"></div>
+      </div>
+      <button type="submit" class="save">Add flight</button>
+      <button type="button" class="reset" id="reset-btn">Reset to standard schedule</button>
+    </form>
+  </footer>
+</main>
+<script>
+"use strict";
+/* Tulla380 — A380 movements at Melbourne (Tullamarine).
+   Schedule is local; live positions come from data/live.json, written by a
+   GitHub Actions relay polling community ADS-B feeds. */
+
+const STORAGE_KEY = "tulla380_schedule_v4";
+const THEME_KEY = "tulla380_theme";
+const YMML = { lat: -37.6733, lon: 144.8433 };
+
+const DEFAULT_FLIGHTS = [
+  { id:"ek409", flight:"EK409", icao:"UAE409", airline:"Emirates",           type:"DEP", time:"06:15", city:"Dubai",     iata:"DXB" },
+  { id:"ek406", flight:"EK406", icao:"UAE406", airline:"Emirates",           type:"ARR", time:"06:25", city:"Dubai",     iata:"DXB" },
+  { id:"sq237", flight:"SQ237", icao:"SIA237", airline:"Singapore Airlines", type:"ARR", time:"12:10", city:"Singapore", iata:"SIN" },
+  { id:"sq228", flight:"SQ228", icao:"SIA228", airline:"Singapore Airlines", type:"DEP", time:"16:20", city:"Singapore", iata:"SIN" },
+  { id:"ek407", flight:"EK407", icao:"UAE407", airline:"Emirates",           type:"DEP", time:"22:30", city:"Dubai",     iata:"DXB" },
+  { id:"ek408", flight:"EK408", icao:"UAE408", airline:"Emirates",           type:"ARR", time:"23:20", city:"Dubai",     iata:"DXB" }
+];
+
+const RUNWAYS = {
+  "16": { spot:"sunbury",    spotName:"Sunbury Road",    arrow:"translate(176,42) rotate(172)" },
+  "34": { spot:"sunbury",    spotName:"Sunbury Road",   arrow:"translate(190,198) rotate(352)" },
+  "27": { spot:"operations", spotName:"Operations Road", arrow:"translate(296,110) rotate(262)" },
+  "09": { spot:"operations", spotName:"Operations Road", arrow:"translate(80,134) rotate(82)" }
+};
+
+const SPOTS = [
+  { key:"sunbury",    name:"Sunbury Road viewing area", forText:"RWY 16 arrivals · 34 departures", lat:-37.6437, lon:144.8332,
+    maps:"https://www.google.com/maps/search/?api=1&query=Melbourne+Airport+Aircraft+Viewing+Area+Sunbury+Road+Bulla+VIC" },
+  { key:"operations", name:"Operations Road",           forText:"RWY 34 arrivals · 16 departures", lat:-37.6908, lon:144.8444,
+    maps:"https://www.google.com/maps/search/?api=1&query=Operations+Road+Melbourne+Airport+VIC" }
+];
+
+const ICAO_PREFIX = { EK:"UAE", SQ:"SIA", QR:"QTR", QF:"QFA", EY:"ETD", BA:"BAW", LH:"DLH", KE:"KAL", MH:"MAS" };
+
+let schedule = loadSchedule();
+let live = {};
+let liveGeneratedAt = null;
+let liveOk = false;
+let weather = null;
+let runwayOverride = "AUTO";
+let expandedId = null;
+
+function loadSchedule(){
+  try{
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if(Array.isArray(raw) && raw.length){
+      const valid = raw.filter(f => f && f.id && f.flight && /^\d{2}:\d{2}$/.test(f.time || ""));
+      if(valid.length) return valid;
+    }
+  }catch(e){}
+  return DEFAULT_FLIGHTS.map(f => ({...f}));
+}
+function saveSchedule(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule)); }catch(e){} }
+
+function melNow(){
+  const parts = new Intl.DateTimeFormat("en-AU",{
+    timeZone:"Australia/Melbourne", hour:"2-digit", minute:"2-digit", second:"2-digit",
+    hourCycle:"h23", weekday:"short", day:"numeric", month:"short", timeZoneName:"short"
+  }).formatToParts(new Date());
+  const p = {}; for(const x of parts) p[x.type] = x.value;
+  const hh = (+p.hour) % 24, mm = +p.minute, ss = +p.second;
+  return { hh, mm, ss, seconds: hh*3600 + mm*60 + ss,
+           clock: String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0"),
+           date: p.weekday+" "+p.day+" "+p.month, tz: p.timeZoneName || "AEDT" };
+}
+function schedSeconds(f){ const [h,m] = f.time.split(":").map(Number); return h*3600 + m*60; }
+function fmtClockFromMs(ms){
+  return new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Melbourne",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms));
+}
+function fmtCountdown(s){
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return h + ":" + String(m).padStart(2,"0") + ":" + String(sec).padStart(2,"0");
+}
+function fmtIn(s){
+  if(s < 90) return "now";
+  const m = Math.round(s/60);
+  if(m < 60) return "in " + m + " min";
+  const h = Math.floor(m/60), r = m%60;
+  return "in " + h + "h" + (r ? " " + String(r).padStart(2,"0") + "m" : "");
+}
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function resolveFlights(){
+  const now = melNow();
+  const items = schedule.map(f => {
+    const sched = schedSeconds(f);
+    const ac = live[f.id] || null;
+    let target = sched, etaMs = null, state = "scheduled";
+    if(ac && ac.eta_at){
+      etaMs = Date.parse(ac.eta_at);
+      if(!isNaN(etaMs)){
+        const parts = new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Melbourne",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(etaMs));
+        const q = {}; for(const x of parts) q[x.type] = +x.value;
+        target = (q.hour%24)*3600 + q.minute*60 + q.second;
+        if(target - sched > 12*3600) target -= 86400;
+        if(sched - target > 12*3600) target += 86400;
+      }
+    }
+    if(ac){
+      if(f.type === "ARR" && ac.on_ground) state = "landed";
+      else if(f.type === "DEP" && !ac.on_ground) state = "airborne";
+      else if(f.type === "DEP" && ac.on_ground) state = "at-gate";
+      else state = "enroute";
+    }
+    let until = target - now.seconds;
+    const done = (state === "landed" || state === "airborne") || (!ac && until < -45*60);
+    const tomorrow = until < -45*60 && !done;
+    if(tomorrow) until += 86400;
+    return { ...f, sched, ac, etaMs, target, until, state, done, tomorrow };
+  });
+  items.sort((a,b) => a.sched - b.sched);
+  const next = items.filter(i => !i.done).sort((a,b) => a.until - b.until)[0] || null;
+  return { items, next, now };
+}
+
+function delayText(item){
+  const d = item.ac && typeof item.ac.delay_min === "number" ? item.ac.delay_min : null;
+  if(d === null) return null;
+  if(d >= 8)  return { cls:"late", text:"~" + d + " min late" };
+  if(d <= -8) return { cls:"good", text:"~" + Math.abs(d) + " min early" };
+  return { cls:"good", text:"On time" };
+}
+
+function statusFor(item){
+  const ac = item.ac;
+  if(item.state === "landed")   return { main:"Landed", sub:"on the ground" };
+  if(item.state === "airborne") return { main:"Departed", sub:"airborne" };
+  if(item.state === "at-gate")  return { main:"At the gate", sub:fmtIn(item.until) };
+  if(item.state === "enroute"){
+    const d = delayText(item);
+    const eta = item.etaMs ? "ETA " + fmtClockFromMs(item.etaMs) : fmtIn(item.until);
+    return { main: d ? d.text : "En route", cls: d ? d.cls : "", sub: eta + (ac.stale ? " · last seen" : "") };
+  }
+  if(item.done) return { main:"—", sub:"earlier today" };
+  return { main:"Scheduled", sub: item.tomorrow ? "tomorrow" : fmtIn(item.until) };
+}
+
+function tickClass(f){
+  if(/^EK/.test(f.flight)) return "ek";
+  if(/^SQ/.test(f.flight)) return "sq";
+  return "other";
+}
+function routeText(f){
+  return f.type === "ARR" ? "from " + esc(f.city) : "to " + esc(f.city);
+}
+function predictRunway(){
+  if(runwayOverride !== "AUTO") return runwayOverride;
+  if(!weather || weather.windDeg === null || weather.windKt < 5) return "16";
+  const d = ((weather.windDeg % 360) + 360) % 360;
+  if(d >= 110 && d <= 220) return "16";
+  if(d >= 221 && d <= 315) return "27";
+  if(d >= 316 || d <= 45) return "34";
+  return "09";
+}
+
+function heroSentence(item, rwy){
+  const spot = RUNWAYS[rwy].spotName;
+  const ac = item.ac;
+  const d = delayText(item);
+  let lead;
+  if(item.state === "enroute" && item.etaMs){
+    lead = d && d.cls === "late"
+      ? "Running <span class='late'>" + esc(d.text.replace("~","about ")) + "</span> — touchdown around <b>" + fmtClockFromMs(item.etaMs) + "</b> against a " + item.time + " schedule."
+      : "On time — touchdown around <b>" + fmtClockFromMs(item.etaMs) + "</b> for a " + item.time + " schedule.";
+    if(ac && typeof ac.distance_nm === "number")
+      lead += " Currently " + Math.round(ac.distance_nm).toLocaleString("en-AU") + " nm out" +
+              (ac.stale ? ", last seen a while ago — it may be in a coverage gap." : ".");
+  } else if(item.state === "at-gate"){
+    lead = "The aircraft is on the ground at Tullamarine, due out at <b>" + item.time + "</b>.";
+  } else if(item.type === "ARR"){
+    lead = "Due in at <b>" + item.time + "</b>. No live position yet — it will appear here once receivers pick it up.";
+  } else {
+    lead = "Due out at <b>" + item.time + "</b>.";
+  }
+  const watch = item.type === "ARR"
+    ? " Wind favours <b>runway " + rwy + "</b> for the arrival; <b>" + spot + "</b> is the spot."
+    : " Wind favours <b>runway " + rwy + "</b> for departure; watch the climb from <b>" + spot + "</b>.";
+  return lead + watch;
+}
+
+function renderHero(next, rwy){
+  const el = document.getElementById("hero");
+  if(!next){ el.innerHTML = "<p class='sentence'>No movements left today.</p>"; return; }
+  const ac = next.ac;
+  const reg = ac && ac.reg ? " <span class='reg'>· " + esc(ac.reg) + "</span>" : "";
+  const callsign = ac && ac.callsign && ac.callsign !== next.icao
+    ? " <span class='reg'>· flying as " + esc(ac.callsign) + "</span>" : "";
+  const route = next.type === "ARR"
+    ? "<b>" + esc(next.city) + "</b> <span class='arrow'>→</span> <b>Melbourne</b>"
+    : "<b>Melbourne</b> <span class='arrow'>→</span> <b>" + esc(next.city) + "</b>";
+  const countLabel = next.state === "enroute" ? "to touchdown"
+                   : next.type === "ARR" ? "to scheduled arrival" : "to pushback";
+  el.innerHTML =
+    "<div class='kicker'>Next movement · " + (next.type === "ARR" ? "Arrival" : "Departure") +
+      (next.tomorrow ? " · tomorrow" : "") + "</div>" +
+    "<div class='hero-flight'>" + esc(next.flight) +
+      "<span class='airline'>" + esc(next.airline || "") + "</span></div>" +
+    "<div class='hero-route'>" + route + reg + callsign + "</div>" +
+    "<div class='countdown' id='countdown'>" + fmtCountdown(next.until) +
+      "<small>" + countLabel + "</small></div>" +
+    "<p class='sentence'>" + heroSentence(next, rwy) + "</p>" +
+    "<div class='hero-links'>" +
+      "<a href='https://www.flightradar24.com/data/flights/" + esc(next.flight.toLowerCase()) +
+        "' target='_blank' rel='noopener'>Flightradar24</a>" +
+      "<a href='https://www.flightaware.com/live/flight/" + esc(next.icao || next.flight) +
+        "' target='_blank' rel='noopener'>FlightAware</a>" +
+    "</div>";
+}
+
+function detailHtml(item){
+  const ac = item.ac;
+  let lines = [];
+  lines.push("<b>" + esc(item.airline || "") + "</b> · A380-800 · " +
+             (item.type === "ARR" ? "arrives" : "departs") + " " + item.time +
+             (item.iata ? " · " + esc(item.iata) : ""));
+  if(ac){
+    const bits = [];
+    if(ac.reg) bits.push("aircraft <b>" + esc(ac.reg) + "</b>");
+    if(ac.callsign) bits.push("callsign <span class='mono'>" + esc(ac.callsign) + "</span>");
+    if(typeof ac.distance_nm === "number" && !ac.on_ground)
+      bits.push(Math.round(ac.distance_nm).toLocaleString("en-AU") + " nm from Melbourne");
+    if(ac.alt_ft) bits.push(Math.round(ac.alt_ft).toLocaleString("en-AU") + " ft");
+    if(ac.gs_kt) bits.push(ac.gs_kt + " kt");
+    if(bits.length) lines.push("Live: " + bits.join(" · ") + (ac.stale ? " · <b>last seen</b>, in a coverage gap" : ""));
+    if(item.etaMs && item.state === "enroute")
+      lines.push("Estimated touchdown <b>" + fmtClockFromMs(item.etaMs) + "</b>" +
+                 (typeof ac.delay_min === "number"
+                   ? " (" + (ac.delay_min >= 0 ? "+" : "") + ac.delay_min + " min against the gate schedule)" : ""));
+  } else if(!item.done){
+    lines.push("No live position yet.");
+  }
+  let html = lines.join("<br>");
+  html += "<br><a href='https://www.flightradar24.com/data/flights/" + esc(item.flight.toLowerCase()) +
+          "' target='_blank' rel='noopener'>Flightradar24</a>" +
+          "<a href='https://www.flightaware.com/live/flight/" + esc(item.icao || item.flight) +
+          "' target='_blank' rel='noopener'>FlightAware</a>";
+  if(item.custom)
+    html += "<br><button class='del' data-del='" + esc(item.id) + "'>Remove this flight</button>";
+  return html;
+}
+
+let prevBoardChars = null;
+function flapCells(text, len, cls, rowIdx, colKey, flipSet){
+  const str = (String(text).toUpperCase() + " ".repeat(len)).slice(0, len);
+  let html = "<span class='cells " + cls + "'>";
+  for(let i = 0; i < len; i++){
+    const key = rowIdx + ":" + colKey + ":" + i;
+    const flip = flipSet.has(key);
+    html += "<span class='cell" + (flip ? " flip" : "") + "'" +
+      (flip ? " style='animation-delay:" + (flipSet.get(key) * 16) + "ms'" : "") +
+      "><span>" + (str[i] === " " ? "&nbsp;" : esc(str[i])) + "</span></span>";
+  }
+  return html + "</span>";
+}
+function renderTimetable(items, next){
+  const el = document.getElementById("timetable");
+  document.getElementById("sched-note").textContent =
+    items.length + " movements · tap one for detail";
+  // Work out which flap characters changed since last render, so only
+  // those flip — like the real board. First render flips everything.
+  const chars = {};
+  items.forEach((item, r) => {
+    const f = (item.flight.toUpperCase() + "      ").slice(0, 6);
+    const t = (item.time + "     ").slice(0, 5);
+    for(let i = 0; i < 6; i++) chars[r + ":f:" + i] = f[i];
+    for(let i = 0; i < 5; i++) chars[r + ":t:" + i] = t[i];
+  });
+  const flipSet = new Map();
+  let order = 0;
+  for(const key of Object.keys(chars)){
+    if(!prevBoardChars || prevBoardChars[key] !== chars[key])
+      flipSet.set(key, order++);
+  }
+  prevBoardChars = chars;
+  let html = "<div class='board'>" +
+    "<div class='board-head'><span class='bt'>TULLA380</span>" +
+    "<span class='bs'>MELBOURNE · A380 MOVEMENTS</span></div>" +
+    "<div class='board-cols'><span>FLIGHT</span><span>ROUTE</span><span>TIME</span><span>STATUS</span></div>";
+  html += items.map((item, r) => {
+    const st = statusFor(item);
+    const cls = "brow" + (next && item.id === next.id ? " next" : "") + (item.done ? " past" : "");
+    const route = (item.type === "ARR" ? "FROM " : "TO ") + item.city.toUpperCase();
+    let row = "<button class='" + cls + "' data-id='" + esc(item.id) + "'>" +
+      flapCells(item.flight, 6, "bflight", r, "f", flipSet) +
+      "<span class='broute'>" + esc(route) +
+        "<span class='bdir " + (item.type === "ARR" ? "arr" : "dep") + "'>" +
+        (item.type === "ARR" ? "ARRIVES" : "DEPARTS") +
+        (item.ac && item.ac.reg ? " · " + esc(item.ac.reg) : "") + "</span></span>" +
+      flapCells(item.time, 5, "btime", r, "t", flipSet) +
+      "<span class='bstatus'><span class='" + (st.cls || "") + "'>" + esc(st.main) + "</span>" +
+        "<span class='bsub'>" + esc(st.sub) + "</span></span>" +
+      "</button>";
+    if(expandedId === item.id)
+      row += "<div class='detail'>" + detailHtml(item) + "</div>";
+    return row;
+  }).join("");
+  html += "</div>";
+  el.innerHTML = html;
+  el.querySelectorAll(".brow").forEach(row => {
+    row.addEventListener("click", () => {
+      expandedId = expandedId === row.dataset.id ? null : row.dataset.id;
+      render();
+    });
+  });
+  el.querySelectorAll("[data-del]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      schedule = schedule.filter(f => f.id !== btn.dataset.del);
+      saveSchedule(); expandedId = null; render();
+    });
+  });
+}
+
+let map = null, tileLayer = null, spotMarkers = {}, runwayLines = {};
+// Actual runway thresholds (OurAirports / AIP), so the lines sit on the
+// runways drawn in the map tiles.
+const RUNWAY_LINES = {
+  "1634": [[-37.65320,144.83501],[-37.68580,144.84100]],
+  "0927": [[-37.66074,144.82226],[-37.66230,144.84801]]
+};
+function tileUrl(){
+  // CARTO's keyless basemaps now demand an API key; use OSM tiles directly
+  // and darken them with a CSS filter in night mode.
+  return "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+}
+function initMap(){
+  if(map || typeof L === "undefined") return;
+  map = L.map("map", { scrollWheelZoom:false, attributionControl:true });
+  tileLayer = L.tileLayer(tileUrl(), {
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom:18
+  }).addTo(map);
+  for(const [axis, pts] of Object.entries(RUNWAY_LINES)){
+    runwayLines[axis] = L.polyline(pts, { color:"#8a8378", weight:5, opacity:.75 }).addTo(map);
+  }
+  const labels = [["16",RUNWAY_LINES["1634"][0]],["34",RUNWAY_LINES["1634"][1]],
+                  ["09",RUNWAY_LINES["0927"][0]],["27",RUNWAY_LINES["0927"][1]]];
+  for(const [text, pt] of labels){
+    L.marker(pt, { interactive:false, icon:L.divIcon({ className:"rwy-label", html:text, iconSize:[24,16], iconAnchor:[12,8] }) }).addTo(map);
+  }
+  for(const s of SPOTS){
+    const m = L.circleMarker([s.lat, s.lon], { radius:7, weight:2, color:"#faf8f3", fillColor:"#8a8378", fillOpacity:1 }).addTo(map);
+    m.bindTooltip(s.name.replace(" viewing area","").replace(" / Living Legends",""),
+                  { permanent:true, direction:"top", offset:[0,-8], className:"spot-label" });
+    m.on("click", () => window.open(s.maps, "_blank", "noopener"));
+    spotMarkers[s.key] = m;
+  }
+  const bounds = L.latLngBounds(SPOTS.map(s => [s.lat, s.lon]))
+    .extend(RUNWAY_LINES["1634"][1]).extend(RUNWAY_LINES["0927"][0]);
+  map.fitBounds(bounds.pad(0.12));
+}
+function updateMap(rwy){
+  initMap();
+  if(!map) return;
+  const best = RUNWAYS[rwy].spot;
+  for(const s of SPOTS){
+    const m = spotMarkers[s.key];
+    if(m) m.setStyle({ fillColor: s.key === best ? "#e4571e" : "#8a8378", radius: s.key === best ? 9 : 7 });
+  }
+  const activeAxis = (rwy === "16" || rwy === "34") ? "1634" : "0927";
+  for(const [axis, line] of Object.entries(runwayLines)){
+    line.setStyle(axis === activeAxis
+      ? { color:"#e4571e", weight:6, opacity:.95 }
+      : { color:"#8a8378", weight:5, opacity:.6 });
+  }
+}
+
+function renderAirfield(rwy){
+  const windEl = document.getElementById("wind");
+  if(weather && weather.windDeg !== null){
+    const gust = weather.gustKt && weather.gustKt > weather.windKt + 2
+      ? ", gusting " + weather.gustKt : "";
+    windEl.innerHTML = "Wind <b>" + String(weather.windDeg).padStart(3,"0") + "° at " +
+      weather.windKt + " kt</b>" + gust + ". QNH " + weather.qnh + ", " + weather.temp +
+      "°C. Arrivals and departures most likely on <b>runway " + rwy + "</b>" +
+      (runwayOverride !== "AUTO" ? " (your override)" : "") + ".";
+  } else {
+    windEl.innerHTML = "Wind unavailable just now. Runway <b>" + rwy + "</b> assumed.";
+  }
+  updateMap(rwy);
+  const best = RUNWAYS[rwy].spot;
+  document.getElementById("spots").innerHTML = SPOTS.map(s =>
+    "<a class='spot' href='" + s.maps + "' target='_blank' rel='noopener'>" +
+      "<span class='name'>" + esc(s.name) +
+        (s.key === best ? " <span class='best'>— best for runway " + rwy + "</span>" : "") + "</span>" +
+      "<span class='for'>" + esc(s.forText) + " →</span></a>"
+  ).join("");
+  document.querySelectorAll("#rwy-pick button").forEach(b =>
+    b.classList.toggle("on", b.dataset.rwy === runwayOverride));
+}
+
+function renderMasthead(now){
+  document.getElementById("clock").textContent = now.clock;
+  document.getElementById("tz").textContent = now.tz;
+  document.getElementById("date").textContent = now.date;
+  const dot = document.getElementById("live-dot");
+  const age = document.getElementById("live-age");
+  if(!liveOk){
+    dot.className = "dot";
+    age.textContent = liveGeneratedAt ? "live data unavailable" : "checking live data…";
+    return;
+  }
+  const ageMin = Math.max(0, Math.round((Date.now() - liveGeneratedAt) / 60000));
+  const anyLive = Object.keys(live).length > 0;
+  dot.className = "dot " + (ageMin > 25 ? "stale" : "live");
+  age.textContent = (anyLive ? "live · " : "") + "data " +
+    (ageMin < 1 ? "just updated" : ageMin + " min old");
+}
+
+let lastRenderKey = "";
+function render(force){
+  const { items, next, now } = resolveFlights();
+  const rwy = predictRunway();
+  // Rebuild at most once a minute (or on change); tick the countdown every second.
+  const key = [now.hh, now.mm, next && next.id, expandedId, rwy,
+               liveGeneratedAt, weather && weather.windDeg,
+               items.map(i => i.state + (i.ac ? i.ac.callsign : "")).join(",")].join("|");
+  renderMasthead(now);
+  if(force || key !== lastRenderKey){
+    lastRenderKey = key;
+    renderHero(next, rwy);
+    renderTimetable(items, next);
+    renderAirfield(rwy);
+  } else if(next){
+    const cd = document.getElementById("countdown");
+    if(cd) cd.firstChild.textContent = fmtCountdown(next.until);
+  }
+}
+
+/* ---------- data ---------- */
+async function fetchLive(){
+  try{
+    const res = await fetch("https://raw.githubusercontent.com/Sunaheh/tulla380/main/data/live.json?t=" + Date.now(), { cache:"no-store" });
+    if(!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    live = data.flights || {};
+    liveGeneratedAt = data.generated_at ? Date.parse(data.generated_at) : Date.now();
+    liveOk = true;
+  }catch(e){
+    liveOk = false;
+  }
+  render(true);
+}
+
+async function fetchWeather(){
+  try{
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + YMML.lat +
+      "&longitude=" + YMML.lon +
+      "&current=temperature_2m,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn";
+    const res = await fetch(url);
+    if(!res.ok) throw new Error(res.status);
+    const c = (await res.json()).current;
+    weather = {
+      windKt: Math.round(c.wind_speed_10m),
+      gustKt: typeof c.wind_gusts_10m === "number" ? Math.round(c.wind_gusts_10m) : null,
+      windDeg: Math.round(c.wind_direction_10m),
+      qnh: Math.round(c.surface_pressure),
+      temp: Math.round(c.temperature_2m)
+    };
+  }catch(e){ /* keep last weather */ }
+  render(true);
+}
+
+/* ---------- theme ---------- */
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  document.getElementById("theme-btn").textContent = t === "dark" ? "Day" : "Night";
+  try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
+}
+(function initTheme(){
+  let t = null;
+  try{ t = localStorage.getItem(THEME_KEY); }catch(e){}
+  if(t !== "dark" && t !== "light")
+    t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  applyTheme(t);
+})();
+document.getElementById("theme-btn").addEventListener("click", () => {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  if(tileLayer) tileLayer.setUrl(tileUrl());
+});
+
+/* ---------- controls ---------- */
+document.querySelectorAll("#rwy-pick button").forEach(b => {
+  b.addEventListener("click", () => { runwayOverride = b.dataset.rwy; render(true); });
+});
+document.getElementById("refresh-btn").addEventListener("click", () => { fetchLive(); fetchWeather(); });
+document.getElementById("edit-btn").addEventListener("click", () => {
+  document.getElementById("editor").classList.toggle("open");
+});
+document.getElementById("reset-btn").addEventListener("click", () => {
+  schedule = DEFAULT_FLIGHTS.map(f => ({...f}));
+  saveSchedule(); expandedId = null; render(true);
+});
+document.getElementById("editor").addEventListener("submit", e => {
+  e.preventDefault();
+  const flight = document.getElementById("f-flight").value.trim().toUpperCase();
+  const time = document.getElementById("f-time").value;
+  if(!flight || !/^\d{2}:\d{2}$/.test(time)) return;
+  const m = flight.match(/^([A-Z]{2})(\d+[A-Z]*)$/);
+  schedule.push({
+    id: "custom-" + Date.now(),
+    flight,
+    icao: m && ICAO_PREFIX[m[1]] ? ICAO_PREFIX[m[1]] + m[2] : flight,
+    airline: document.getElementById("f-airline").value.trim() || "—",
+    type: document.getElementById("f-type").value,
+    time,
+    city: document.getElementById("f-city").value.trim() || "—",
+    iata: document.getElementById("f-iata").value.trim().toUpperCase(),
+    custom: true
+  });
+  saveSchedule();
+  e.target.reset();
+  render(true);
+});
+
+/* ---------- go ---------- */
+render(true);
+fetchLive();
+fetchWeather();
+setInterval(() => render(false), 1000);
+setInterval(fetchLive, 60000);
+setInterval(fetchWeather, 600000);
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden){ fetchLive(); render(true); }
+});
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("service-worker.js").catch(() => {});
+}
+</script>
+</body>
+</html>
