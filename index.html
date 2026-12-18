@@ -80,10 +80,10 @@
   .board-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px}
   .board-head .bt{font-size:13px; font-weight:700; letter-spacing:.2em}
   .board-head .bs{font-size:9.5px; letter-spacing:.16em; color:#9a958a}
-  .board-cols{display:grid; grid-template-columns:78px 1fr 62px 86px; gap:6px;
+  .board-cols{display:grid; grid-template-columns:76px 1fr 60px 92px; gap:6px;
               font-size:9px; letter-spacing:.16em; color:#8f8a7f;
               padding:0 2px 7px; border-bottom:1px solid #2c2c2a}
-  .brow{display:grid; grid-template-columns:78px 1fr 62px 86px; gap:6px; align-items:center;
+  .brow{display:grid; grid-template-columns:76px 1fr 60px 92px; gap:6px; align-items:center;
         width:100%; text-align:left; padding:9px 2px; border-bottom:1px solid #232321; position:relative}
   .brow.next::before{content:""; position:absolute; left:-8px; top:9px; bottom:9px; width:3px; background:#ff6a2b}
   .brow.past{opacity:.35}
@@ -95,7 +95,7 @@
   .cell.flip span{animation:flap .36s ease-in-out both}
   @keyframes flap{0%{transform:rotateX(0)}45%{transform:rotateX(-88deg); opacity:.3}
                   55%{transform:rotateX(88deg); opacity:.3}100%{transform:rotateX(0)}}
-  .broute{font-size:11.5px; font-weight:700; letter-spacing:.08em; white-space:nowrap; overflow:hidden}
+  .broute{font-size:10.5px; letter-spacing:.04em; font-weight:700; white-space:nowrap; overflow:hidden}
   .broute .bdir{display:block; font-size:9px; letter-spacing:.18em; margin-top:3px; font-weight:700}
   .broute .bdir.arr{color:#7dd87d} .broute .bdir.dep{color:#ffb02e}
   .btime .cell span{color:#ffd98a}
@@ -513,7 +513,7 @@ function renderTimetable(items, next){
       "<span class='broute'>" + esc(route) +
         "<span class='bdir " + (item.type === "ARR" ? "arr" : "dep") + "'>" +
         (item.type === "ARR" ? "ARRIVES" : "DEPARTS") +
-        (item.ac && item.ac.reg ? " · " + esc(item.ac.reg) : "") + "</span></span>" +
+        "</span></span>" +
       flapCells(item.time, 5, "btime", r, "t", flipSet) +
       "<span class='bstatus'><span class='" + (st.cls || "") + "'>" + esc(st.main) + "</span>" +
         "<span class='bsub'>" + esc(st.sub) + "</span></span>" +
