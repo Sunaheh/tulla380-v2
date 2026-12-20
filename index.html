@@ -114,7 +114,14 @@
   .bstatus{font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; line-height:1.5}
   .bstatus .late{color:#ffb02e} .bstatus .good{color:#7dd87d}
   .bstatus .bsub{display:block; color:#9a958a; font-size:9.5px; letter-spacing:.1em}
-  .board .detail{padding:4px 2px 16px; border-bottom:1px solid #232321; color:#b8b2a6}
+  .board .detail{padding:8px 4px 18px; border-bottom:1px solid #232321; color:#b8b2a6}
+  .detail{font-family:Inter,-apple-system,'Segoe UI',Roboto,sans-serif; font-size:14.5px}
+  .drow{display:grid; grid-template-columns:118px 1fr; gap:12px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.05)}
+  .dlabel{color:#8f8a7f; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding-top:3px}
+  .dvalue{color:#d8d2c6; line-height:1.45}
+  .dlinks{display:flex; gap:22px; margin-top:14px}
+  .dlinks a{font-weight:700; padding-bottom:2px}
+
   .board .detail b{color:#f2f0ea}
   .board .detail a{color:#f2f0ea; border-bottom-color:#3a3a37}
   @media (max-width:420px){
@@ -200,7 +207,7 @@
     <div class="sec-head"><h2>Airfield</h2><span>YMML · Melbourne</span></div>
     <div class="air-head">
       <div><div class="air-kicker" id="air-mode">Auto · wind</div><div class="air-rwy" id="air-rwy">RWY 16</div></div>
-      <div class="air-spot"><div class="air-kicker">Best spot</div><b id="air-spot">Sunbury Rd</b></div>
+      <div class="air-spot"><div class="air-kicker" id="air-spot-label">Best spot</div><b id="air-spot">Sunbury Rd</b></div>
     </div>
     <figure>
       <div id="map" class="schematic" role="img" aria-label="Interactive schematic of Melbourne Airport runways, roads and spotting locations"></div>
@@ -279,6 +286,18 @@ const SPOTS = [
   { key:"operations", name:"Operations Road",           forText:"RWY 34 arrivals · 16 departures", lat:-37.6908, lon:144.8444,
     maps:"https://www.google.com/maps/search/?api=1&query=Operations+Road+Melbourne+Airport+VIC" }
 ];
+
+
+// Best spot depends on the movement, not just the runway: a runway 16
+// arrival comes over Sunbury Road in the north, but a runway 16 departure
+// climbs away to the south over Operations Road (and vice versa on 34).
+function bestSpot(rwy, type){
+  let key;
+  if(rwy === "16") key = type === "DEP" ? "operations" : "sunbury";
+  else if(rwy === "34") key = type === "DEP" ? "sunbury" : "operations";
+  else key = RUNWAYS[rwy].spot;
+  return SPOTS.find(s => s.key === key) || SPOTS[0];
+}
 
 const ICAO_PREFIX = { EK:"UAE", SQ:"SIA", QR:"QTR", QF:"QFA", EY:"ETD", BA:"BAW", LH:"DLH", KE:"KAL", MH:"MAS" };
 
@@ -421,7 +440,7 @@ function distText(nm){
   return km.toLocaleString("en-AU") + " km (" + Math.round(nm).toLocaleString("en-AU") + " nm)";
 }
 function heroSentence(item, rwy){
-  const spot = RUNWAYS[rwy].spotName;
+  const spot = bestSpot(rwy, item.type).name.replace(" viewing area","");
   const ac = item.ac;
   const d = delayText(item);
   let lead;
@@ -486,33 +505,36 @@ function renderHero(next, rwy){
 
 function detailHtml(item){
   const ac = item.ac;
-  let lines = [];
-  lines.push("<b>" + esc(item.airline || "") + "</b> · A380-800 · " +
-             (item.type === "ARR" ? "arrives" : "departs") + " " + item.time +
-             (item.iata ? " · " + esc(item.iata) : ""));
+  const row = (label, value) =>
+    "<div class='drow'><span class='dlabel'>" + label + "</span><span class='dvalue'>" + value + "</span></div>";
+  let html = row("Airline", "<b>" + esc(item.airline || "") + "</b> · A380-800");
+  html += row(item.type === "ARR" ? "Arrives" : "Departs",
+              "<b>" + item.time + "</b>" + (item.iata ? " · " + esc(item.iata) : ""));
   if(ac){
-    const bits = [];
-    if(ac.reg) bits.push("aircraft <b>" + esc(ac.reg) + "</b>");
-    if(ac.callsign) bits.push("callsign <span class='mono'>" + esc(ac.callsign) + "</span>");
+    if(ac.reg) html += row("Aircraft", "<b>" + esc(ac.reg) + "</b>");
+    if(ac.callsign) html += row("Callsign", "<span class='mono'>" + esc(ac.callsign) + "</span>");
     if(typeof ac.distance_nm === "number" && !ac.on_ground)
-      bits.push(distText(ac.distance_nm) + " from Melbourne");
-    if(ac.alt_ft) bits.push(Math.round(ac.alt_ft).toLocaleString("en-AU") + " ft");
-    if(ac.gs_kt) bits.push(ac.gs_kt + " kt");
-    if(bits.length) lines.push("Live: " + bits.join(" · ") + (ac.stale ? " · <b>last seen</b>, in a coverage gap" : ""));
-    if(item.etaMs && item.state === "enroute")
-      lines.push("Estimated touchdown <b>" + fmtClockFromMs(item.etaMs) + "</b>" +
+      html += row("Distance", distText(ac.distance_nm) + " from Melbourne");
+    if(ac.alt_ft || ac.gs_kt)
+      html += row("Altitude · speed",
+        [ac.alt_ft ? Math.round(ac.alt_ft).toLocaleString("en-AU") + " ft" : null,
+         ac.gs_kt ? ac.gs_kt + " kt" : null].filter(Boolean).join(" · "));
+    if(ac.stale) html += row("Position", "<b>Last seen</b> — in a coverage gap");
+    if(item.etaMs && item.state === "enroute" && !etaRough(ac))
+      html += row("Touchdown est.", "<b>" + fmtClockFromMs(item.etaMs) + "</b>" +
                  (typeof ac.delay_min === "number"
-                   ? " (" + (ac.delay_min >= 0 ? "+" : "") + ac.delay_min + " min against the gate schedule)" : ""));
+                   ? " (" + (ac.delay_min >= 0 ? "+" : "") + ac.delay_min + " min vs gate schedule)" : ""));
+    else if(item.state === "enroute" && etaRough(ac))
+      html += row("Touchdown est.", "Too far out for a reliable call yet");
   } else if(!item.done){
-    lines.push("No live position yet.");
+    html += row("Position", "No live position yet");
   }
-  let html = lines.join("<br>");
-  html += "<br><a href='https://www.flightradar24.com/data/flights/" + esc(item.flight.toLowerCase()) +
+  html += "<div class='dlinks'><a href='https://www.flightradar24.com/data/flights/" + esc(item.flight.toLowerCase()) +
           "' target='_blank' rel='noopener'>Flightradar24</a>" +
           "<a href='https://www.flightaware.com/live/flight/" + esc(item.icao || item.flight) +
-          "' target='_blank' rel='noopener'>FlightAware</a>";
+          "' target='_blank' rel='noopener'>FlightAware</a></div>";
   if(item.custom)
-    html += "<br><button class='del' data-del='" + esc(item.id) + "'>Remove this flight</button>";
+    html += "<button class='del' data-del='" + esc(item.id) + "'>Remove this flight</button>";
   return html;
 }
 
@@ -588,7 +610,7 @@ function renderTimetable(items, next){
 }
 
 // Accurate airfield schematic plotted from real coordinates.
-function drawSchematic(rwy){
+function drawSchematic(rwy, next){
   const el = document.getElementById("map");
   if(!el) return;
   const lat0=-37.706, lat1=-37.624, lon0=144.788, lon1=144.892, W=380, H=340;
@@ -638,7 +660,7 @@ function drawSchematic(rwy){
   const a=arrows[rwy]||arrows["16"];
   s+='<line x1="'+X(a[0])+'" y1="'+Y(a[1])+'" x2="'+X(a[2])+'" y2="'+Y(a[3])+'" stroke="#7dd87d" stroke-width="3.5" marker-end="url(#ah)"/>';
   // Spots (tappable)
-  const best=RUNWAYS[rwy].spot;
+  const best=bestSpot(rwy, next && next.type).key;
   for(const sp of SPOTS){
     const active=sp.key===best;
     const anchor=sp.key==="sunbury"?"end":"start", dx=sp.key==="sunbury"?-14:14;
@@ -656,7 +678,7 @@ function drawSchematic(rwy){
   }));
 }
 
-function renderAirfield(rwy){
+function renderAirfield(rwy, next){
   const windEl = document.getElementById("wind");
   if(weather && weather.windDeg !== null){
     const gust = weather.gustKt && weather.gustKt > weather.windKt + 2
@@ -668,11 +690,13 @@ function renderAirfield(rwy){
   } else {
     windEl.innerHTML = "Wind unavailable just now. Runway <b>" + rwy + "</b> assumed.";
   }
-  drawSchematic(rwy);
-  const best = RUNWAYS[rwy].spot;
+  drawSchematic(rwy, next);
+  const spotObj = bestSpot(rwy, next && next.type);
+  const best = spotObj.key;
   document.getElementById("air-mode").textContent = runwayOverride !== "AUTO" ? "Manual override" : "Auto · wind";
   document.getElementById("air-rwy").textContent = "RWY " + rwy;
-  document.getElementById("air-spot").textContent = RUNWAYS[rwy].spotName.replace(" viewing area","").replace(" Road"," Rd");
+  document.getElementById("air-spot").textContent = spotObj.name.replace(" viewing area","").replace(" Road"," Rd");
+  document.getElementById("air-spot-label").textContent = next ? "Best spot · " + next.flight + " " + (next.type === "ARR" ? "arrival" : "departure") : "Best spot";
   const gustTxt = weather && weather.gustKt && weather.gustKt > weather.windKt + 2 ? " G" + weather.gustKt : "";
   document.getElementById("air-stats").innerHTML = weather && weather.windDeg !== null
     ? "<div class='air-stat'><div class='air-kicker'>Wind</div><b>" + String(weather.windDeg).padStart(3,"0") + "° @ " + weather.windKt + gustTxt + " KT</b></div>"
@@ -682,7 +706,7 @@ function renderAirfield(rwy){
   document.getElementById("spots").innerHTML = SPOTS.map(s =>
     "<a class='spot' href='" + s.maps + "' target='_blank' rel='noopener'>" +
       "<span class='name'>" + esc(s.name) +
-        (s.key === best ? " <span class='best'>— best for runway " + rwy + "</span>" : "") + "</span>" +
+        (s.key === best ? " <span class='best'>— best for " + (next ? next.flight : "runway " + rwy) + "</span>" : "") + "</span>" +
       "<span class='for'>" + esc(s.forText) + " →</span></a>"
   ).join("");
   document.querySelectorAll("#rwy-pick button").forEach(b =>
@@ -720,7 +744,7 @@ function render(force){
     lastRenderKey = key;
     renderHero(next, rwy);
     renderTimetable(items, next);
-    renderAirfield(rwy);
+    renderAirfield(rwy, next);
   } else if(next){
     const cd = document.getElementById("countdown");
     if(cd){
