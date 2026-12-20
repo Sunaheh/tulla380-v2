@@ -52,6 +52,9 @@
 
   .kicker{font-size:11.5px; font-weight:600; letter-spacing:.16em; text-transform:uppercase;
           color:var(--muted); margin:30px 0 8px}
+  .kicker .dep,.kicker .arr{font-weight:800; padding:2px 8px; border-radius:999px; letter-spacing:.14em}
+  .kicker .dep{color:#ffb02e; border:1px solid rgba(255,176,46,.55); background:rgba(255,176,46,.10)}
+  .kicker .arr{color:#7dd87d; border:1px solid rgba(125,216,125,.55); background:rgba(125,216,125,.10)}
   .hero-panel{background:#1b1b1a; border:1px solid #3a3a37; border-radius:14px; padding:16px 14px 14px;
               box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06)}
   .hero-cells{display:flex; gap:3px}
@@ -439,7 +442,7 @@ function renderHero(next, rwy){
   const countLabel = next.state === "enroute" ? "to touchdown"
                    : next.type === "ARR" ? "to scheduled arrival" : "to pushback";
   el.innerHTML =
-    "<div class='kicker'>Next movement · " + (next.type === "ARR" ? "Arrival" : "Departure") +
+    "<div class='kicker'>Next movement · " + (next.type === "ARR" ? "<span class='arr'>Arrival</span>" : "<span class='dep'>Departure</span>") +
       (next.tomorrow ? " · tomorrow" : "") + "</div>" +
     "<div class='hero-panel'>" +
     "<div class='hero-flight'>" + heroCells((next.flight + "      ").slice(0,6)) +
