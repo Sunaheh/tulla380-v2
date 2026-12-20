@@ -12,8 +12,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
   :root{
     --paper:#111110; --ink:#f2f0ea; --muted:#9a958a; --faint:#6b655b;
@@ -129,20 +127,16 @@
   .wind{font-size:16px; line-height:1.65; margin:10px 0 0; max-width:42ch}
   .wind b{font-weight:700}
   figure{margin:22px 0 0}
-  #map{height:360px; width:100%; background:var(--rule); z-index:0}
-  .leaflet-tile-pane{filter:invert(88%) hue-rotate(185deg) saturate(.55) brightness(.92) contrast(.95)}
-  .leaflet-container{font-family:inherit}
-  .spot-label{background:transparent; border:none; box-shadow:none;
+  .schematic{background:#1b1b1a; border:1px solid #3a3a37; border-radius:14px; padding:10px;
+             box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06)}
+  .schematic svg{width:100%; height:auto; display:block}
+  .schematic a{cursor:pointer}
     font-size:12px; font-weight:700; color:var(--ink);
     text-shadow:0 1px 3px var(--paper),0 -1px 3px var(--paper),1px 0 3px var(--paper),-1px 0 3px var(--paper)}
   .spot-label::before{display:none}
   .rwy-label{background:transparent; border:none; box-shadow:none;
     font-size:12px; font-weight:800; color:var(--muted)}
   .rwy-label::before{display:none}
-  .leaflet-control-attribution{font-size:9.5px !important; background:transparent !important; color:var(--muted) !important}
-  .leaflet-control-attribution a{color:var(--muted) !important}
-  .leaflet-bar{border:1px solid var(--rule) !important; box-shadow:none !important}
-  .leaflet-bar a{background:var(--paper) !important; color:var(--ink) !important; border-color:var(--rule) !important}
   figcaption{font-size:12.5px; color:var(--muted); margin-top:8px; line-height:1.55}
   .rwy-pick{font-size:13.5px; color:var(--muted); margin-top:16px}
   .rwy-pick button{font-weight:600; color:var(--muted); padding:6px 2px; margin-right:14px;
@@ -196,8 +190,8 @@
     <div class="sec-head"><h2>Airfield</h2><span>YMML · Melbourne</span></div>
     <p class="wind" id="wind">Reading the wind…</p>
     <figure>
-      <div id="map" role="img" aria-label="Map of Melbourne Airport, its runways and spotting locations"></div>
-      <figcaption id="fig-caption">The airport and the spotting spots, on real roads. The orange marker is the spot that suits the runway in use; tap a marker for directions.</figcaption>
+      <div id="map" class="schematic" role="img" aria-label="Schematic of Melbourne Airport runways, roads and spotting locations"></div>
+      <figcaption id="fig-caption">Airfield schematic from real coordinates. Amber is the runway in use; tap a spot for directions.</figcaption>
     </figure>
     <div class="rwy-pick" id="rwy-pick">
       Runway in use:
@@ -214,7 +208,7 @@
       refreshed about every ten minutes. Coverage has gaps over the Indian Ocean and the outback,
       so a flight can drop out and reappear — last-seen positions are marked as such.
       ETAs are estimates from live position and speed, not airline times, and there's no gate or
-      cancellation information. Weather from Open-Meteo, map © OpenStreetMap contributors. Confirm with the airline before heading out.</p>
+      cancellation information. Weather from Open-Meteo. Confirm with the airline before heading out.</p>
     <div class="foot-actions">
       <button id="theme-btn" style="display:none">Night</button>
       <button id="edit-btn">Edit schedule</button>
@@ -562,58 +556,61 @@ function renderTimetable(items, next){
   });
 }
 
-let map = null, tileLayer = null, spotMarkers = {}, runwayLines = {};
-// Actual runway thresholds (OurAirports / AIP), so the lines sit on the
-// runways drawn in the map tiles.
-const RUNWAY_LINES = {
-  "1634": [[-37.65320,144.83501],[-37.68580,144.84100]],
-  "0927": [[-37.66074,144.82226],[-37.66230,144.84801]]
-};
-function tileUrl(){
-  // CARTO's keyless basemaps now demand an API key; use OSM tiles directly
-  // and darken them with a CSS filter in night mode.
-  return "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-}
-function initMap(){
-  if(map || typeof L === "undefined") return;
-  map = L.map("map", { scrollWheelZoom:false, attributionControl:true });
-  tileLayer = L.tileLayer(tileUrl(), {
-    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxZoom:18
-  }).addTo(map);
-  for(const [axis, pts] of Object.entries(RUNWAY_LINES)){
-    runwayLines[axis] = L.polyline(pts, { color:"#8a8378", weight:5, opacity:.75 }).addTo(map);
+// Accurate airfield schematic plotted from real coordinates.
+function drawSchematic(rwy){
+  const el = document.getElementById("map");
+  if(!el) return;
+  const lat0=-37.686, lat1=-37.632, lon0=144.795, lon1=144.885, W=380, H=340;
+  const X=lon=>(lon-lon0)/(lon1-lon0)*W, Y=lat=>(lat1-lat)/(lat1-lat0)*H;
+  const P=(lat,lon)=>X(lon).toFixed(1)+","+Y(lat).toFixed(1);
+  const ns = (rwy==="16"||rwy==="34");
+  const amber="#ffb02e", grey="#2c2c2a", label="#6b655b";
+  let s='<svg viewBox="0 0 380 340" xmlns="http://www.w3.org/2000/svg">';
+  s+='<rect width="380" height="340" fill="#141413" rx="8"/>';
+  const road=(pts,txt,lx,ly,anchor)=>{
+    s+='<polyline points="'+pts.map(q=>P(q[0],q[1])).join(" ")+'" fill="none" stroke="#2e2e2c" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>';
+    s+='<polyline points="'+pts.map(q=>P(q[0],q[1])).join(" ")+'" fill="none" stroke="#3d3d3a" stroke-width="1.5" stroke-dasharray="6 6"/>';
+    if(txt)s+='<text x="'+lx+'" y="'+ly+'" fill="'+label+'" font-size="9.5" letter-spacing="1" text-anchor="'+(anchor||"start")+'">'+txt+'</text>';
+  };
+  road([[-37.637,144.800],[-37.641,144.822],[-37.644,144.840],[-37.650,144.858],[-37.660,144.872]],"SUNBURY RD",52,26);
+  road([[-37.692,144.810],[-37.6908,144.8444],[-37.689,144.868]],"OPERATIONS RD",36,322);
+  road([[-37.660,144.872],[-37.672,144.862],[-37.684,144.856],[-37.700,144.862]],"TULLAMARINE FWY",330,250,"middle");
+  road([[-37.650,144.858],[-37.660,144.850],[-37.672,144.848],[-37.684,144.856]],"AIRPORT DR",318,120,"middle");
+  // 09/27
+  s+='<line x1="'+X(144.822262)+'" y1="'+Y(-37.660738)+'" x2="'+X(144.848007)+'" y2="'+Y(-37.662300)+'" stroke="'+(ns?grey:amber)+'" stroke-width="15" stroke-linecap="round" '+(ns?'':'opacity="0.92"')+'/>';
+  if(!ns)s+='<line x1="'+X(144.822262)+'" y1="'+Y(-37.660738)+'" x2="'+X(144.848007)+'" y2="'+Y(-37.662300)+'" stroke="#111110" stroke-width="2" stroke-dasharray="11 9"/>';
+  s+='<text x="'+(X(144.822262)-4)+'" y="'+(Y(-37.660738)-12)+'" fill="'+(rwy==="09"?amber:label)+'" font-size="11" font-weight="700">09</text>';
+  s+='<text x="'+(X(144.848007)-6)+'" y="'+(Y(-37.662300)-12)+'" fill="'+(rwy==="27"?amber:label)+'" font-size="11" font-weight="700">27</text>';
+  // Terminal
+  s+='<rect x="'+X(144.8435)+'" y="'+Y(-37.6715)+'" width="34" height="22" fill="#333331" rx="4"/>';
+  s+='<text x="'+(X(144.8435)+17)+'" y="'+(Y(-37.6715)+38)+'" fill="#9a958a" font-size="8.5" text-anchor="middle" letter-spacing="1">TERMINAL</text>';
+  // 16/34
+  s+='<line x1="'+X(144.835007)+'" y1="'+Y(-37.653198)+'" x2="'+X(144.841003)+'" y2="'+Y(-37.685799)+'" stroke="'+(ns?amber:grey)+'" stroke-width="17" stroke-linecap="round" '+(ns?'opacity="0.92"':'')+'/>';
+  if(ns)s+='<line x1="'+X(144.835007)+'" y1="'+Y(-37.653198)+'" x2="'+X(144.841003)+'" y2="'+Y(-37.685799)+'" stroke="#111110" stroke-width="2" stroke-dasharray="11 9"/>';
+  s+='<text x="'+(X(144.835007)-22)+'" y="'+(Y(-37.653198)+4)+'" fill="'+(rwy==="16"?amber:label)+'" font-size="13" font-weight="800">16</text>';
+  s+='<text x="'+(X(144.841003)+14)+'" y="'+(Y(-37.685799)+4)+'" fill="'+(rwy==="34"?amber:label)+'" font-size="13" font-weight="800">34</text>';
+  // Arrival path arrow
+  s+='<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#7dd87d"/></marker></defs>';
+  const arrows={
+    "16":[144.8325,-37.634,144.8346,-37.650],
+    "34":[144.8425,-37.700,144.8414,-37.689],
+    "27":[144.878,-37.6628,144.852,-37.6624],
+    "09":[144.800,-37.6602,144.818,-37.6606]
+  };
+  const a=arrows[rwy]||arrows["16"];
+  s+='<line x1="'+X(a[0])+'" y1="'+Y(a[1])+'" x2="'+X(a[2])+'" y2="'+Y(a[3])+'" stroke="#7dd87d" stroke-width="3.5" marker-end="url(#ah)"/>';
+  // Spots (tappable)
+  const best=RUNWAYS[rwy].spot;
+  for(const sp of SPOTS){
+    const active=sp.key===best;
+    const anchor=sp.key==="sunbury"?"end":"start", dx=sp.key==="sunbury"?-14:14;
+    const name=sp.name.replace(" viewing area","");
+    s+='<a href="'+sp.maps+'" target="_blank" rel="noopener"><circle cx="'+X(sp.lon)+'" cy="'+Y(sp.lat)+'" r="16" fill="transparent"/>'
+      +'<circle cx="'+X(sp.lon)+'" cy="'+Y(sp.lat)+'" r="9" fill="#111110" stroke="'+(active?amber:"#9a958a")+'" stroke-width="3"/>'
+      +'<text x="'+(X(sp.lon)+dx)+'" y="'+(Y(sp.lat)+4)+'" fill="'+(active?"#f2f0ea":"#9a958a")+'" font-size="11.5" font-weight="700" text-anchor="'+anchor+'">'+esc(name)+'</text></a>';
   }
-  const labels = [["16",RUNWAY_LINES["1634"][0]],["34",RUNWAY_LINES["1634"][1]],
-                  ["09",RUNWAY_LINES["0927"][0]],["27",RUNWAY_LINES["0927"][1]]];
-  for(const [text, pt] of labels){
-    L.marker(pt, { interactive:false, icon:L.divIcon({ className:"rwy-label", html:text, iconSize:[24,16], iconAnchor:[12,8] }) }).addTo(map);
-  }
-  for(const s of SPOTS){
-    const m = L.circleMarker([s.lat, s.lon], { radius:7, weight:2, color:"#faf8f3", fillColor:"#8a8378", fillOpacity:1 }).addTo(map);
-    m.bindTooltip(s.name.replace(" viewing area","").replace(" / Living Legends",""),
-                  { permanent:true, direction:"top", offset:[0,-8], className:"spot-label" });
-    m.on("click", () => window.open(s.maps, "_blank", "noopener"));
-    spotMarkers[s.key] = m;
-  }
-  const bounds = L.latLngBounds(SPOTS.map(s => [s.lat, s.lon]))
-    .extend(RUNWAY_LINES["1634"][1]).extend(RUNWAY_LINES["0927"][0]);
-  map.fitBounds(bounds.pad(0.12));
-}
-function updateMap(rwy){
-  initMap();
-  if(!map) return;
-  const best = RUNWAYS[rwy].spot;
-  for(const s of SPOTS){
-    const m = spotMarkers[s.key];
-    if(m) m.setStyle({ fillColor: s.key === best ? "#e4571e" : "#8a8378", radius: s.key === best ? 9 : 7 });
-  }
-  const activeAxis = (rwy === "16" || rwy === "34") ? "1634" : "0927";
-  for(const [axis, line] of Object.entries(runwayLines)){
-    line.setStyle(axis === activeAxis
-      ? { color:"#e4571e", weight:6, opacity:.95 }
-      : { color:"#8a8378", weight:5, opacity:.6 });
-  }
+  s+='<text x="356" y="22" fill="#9a958a" font-size="12" font-weight="800">N↑</text></svg>';
+  el.innerHTML=s;
 }
 
 function renderAirfield(rwy){
@@ -628,7 +625,7 @@ function renderAirfield(rwy){
   } else {
     windEl.innerHTML = "Wind unavailable just now. Runway <b>" + rwy + "</b> assumed.";
   }
-  updateMap(rwy);
+  drawSchematic(rwy);
   const best = RUNWAYS[rwy].spot;
   document.getElementById("spots").innerHTML = SPOTS.map(s =>
     "<a class='spot' href='" + s.maps + "' target='_blank' rel='noopener'>" +
