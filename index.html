@@ -16,13 +16,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
   :root{
-    --paper:#eef2f6; --ink:#14202e; --muted:#5b6b7a; --faint:#93a5b5;
-    --rule:#d4dee8; --accent:#1f7fd1; --good:#177245;
+    --paper:#111110; --ink:#f2f0ea; --muted:#9a958a; --faint:#6b655b;
+    --rule:#2c2c2a; --accent:#ffb02e; --good:#177245;
     --ek:#c8102e; --sq:#9a7b2d;
   }
   [data-theme="dark"]{
-    --paper:#0d1622; --ink:#eef4fa; --muted:#9db2c4; --faint:#5f7488;
-    --rule:#22344a; --accent:#4da3e8; --good:#3fb97a;
+    --paper:#111110; --ink:#f2f0ea; --muted:#9a958a; --faint:#6b655b;
+    --rule:#2c2c2a; --accent:#ffb02e; --good:#3fb97a;
     --ek:#e33; --sq:#c9a44a;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
@@ -64,7 +64,7 @@
                    color:var(--muted); margin-top:4px}
   .sentence{font-size:16.5px; line-height:1.6; margin:16px 0 0; max-width:36ch}
   .sentence b{font-weight:700}
-  .sentence .late{color:#c77400; font-weight:700}
+  .sentence .late{color:#ffb02e; font-weight:700}
   .hero-links{margin-top:18px; font-size:14px; font-weight:600}
   .hero-links a{text-decoration:none; border-bottom:2px solid var(--rule); padding-bottom:2px; margin-right:22px}
   .hero-links a:active{border-color:var(--accent)}
@@ -76,8 +76,8 @@
   .sec-head span{font-size:12.5px; color:var(--muted)}
 
   /* Split-flap board */
-  .board{background:#111110; color:#f2f0ea; border-radius:14px; padding:16px 14px 8px;
-         margin-top:10px; box-shadow:0 10px 30px rgba(20,16,10,.25);
+  .board{background:#1b1b1a; color:#f2f0ea; border:1px solid #3a3a37; border-radius:14px; padding:16px 14px 8px;
+         margin-top:10px; box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
          font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   .board-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px}
   .board-head .bt{font-size:13px; font-weight:700; letter-spacing:.2em}
@@ -91,7 +91,7 @@
   .brow.past{opacity:.35}
   .cells{display:flex; gap:2px}
   .cell{position:relative; width:11px; height:20px; flex:none; border-radius:2px; overflow:hidden;
-        background:linear-gradient(#30302e 49%,#1a1a19 50%,#282826 51%)}
+        background:linear-gradient(#383836 49%,#222221 50%,#30302e 51%)}
   .cell span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
              font-size:12.5px; font-weight:700; color:#f5f3ec}
   .cell.flip span{animation:flap .36s ease-in-out both}
@@ -118,7 +118,7 @@
   .wind b{font-weight:700}
   figure{margin:22px 0 0}
   #map{height:360px; width:100%; background:var(--rule); z-index:0}
-  [data-theme="dark"] .leaflet-tile-pane{filter:invert(88%) hue-rotate(185deg) saturate(.55) brightness(.92) contrast(.95)}
+  .leaflet-tile-pane{filter:invert(88%) hue-rotate(185deg) saturate(.55) brightness(.92) contrast(.95)}
   .leaflet-container{font-family:inherit}
   .spot-label{background:transparent; border:none; box-shadow:none;
     font-size:12px; font-weight:700; color:var(--ink);
@@ -204,7 +204,7 @@
       ETAs are estimates from live position and speed, not airline times, and there's no gate or
       cancellation information. Weather from Open-Meteo, map © OpenStreetMap contributors. Confirm with the airline before heading out.</p>
     <div class="foot-actions">
-      <button id="theme-btn">Night</button>
+      <button id="theme-btn" style="display:none">Night</button>
       <button id="edit-btn">Edit schedule</button>
       <button id="refresh-btn">Refresh now</button>
     </div>
