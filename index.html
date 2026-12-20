@@ -560,7 +560,7 @@ function renderTimetable(items, next){
 function drawSchematic(rwy){
   const el = document.getElementById("map");
   if(!el) return;
-  const lat0=-37.698, lat1=-37.630, lon0=144.795, lon1=144.885, W=380, H=340;
+  const lat0=-37.706, lat1=-37.624, lon0=144.788, lon1=144.892, W=380, H=340;
   const X=lon=>(lon-lon0)/(lon1-lon0)*W, Y=lat=>(lat1-lat)/(lat1-lat0)*H;
   const P=(lat,lon)=>X(lon).toFixed(1)+","+Y(lat).toFixed(1);
   const ns = (rwy==="16"||rwy==="34");
