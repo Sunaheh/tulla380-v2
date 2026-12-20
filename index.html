@@ -138,10 +138,20 @@
     font-size:12px; font-weight:800; color:var(--muted)}
   .rwy-label::before{display:none}
   figcaption{font-size:12.5px; color:var(--muted); margin-top:8px; line-height:1.55}
-  .rwy-pick{font-size:13.5px; color:var(--muted); margin-top:16px}
-  .rwy-pick button{font-weight:600; color:var(--muted); padding:6px 2px; margin-right:14px;
-                   border-bottom:2px solid transparent}
-  .rwy-pick button.on{color:var(--ink); border-color:var(--accent)}
+  .air-head{display:flex; justify-content:space-between; align-items:flex-start; margin-top:14px}
+  .air-kicker{font-size:10px; letter-spacing:.16em; color:var(--muted); font-weight:600; text-transform:uppercase}
+  .air-rwy{font-size:34px; font-weight:800; color:#ffb02e; letter-spacing:-.02em; line-height:1.1}
+  .air-spot{border:1px solid rgba(255,176,46,.55); border-radius:10px; padding:8px 12px}
+  .air-spot .air-kicker{color:#ffb02e}
+  .air-spot b{font-size:16px}
+  .air-stats{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:10px}
+  .air-stat{background:#141413; border:1px solid #2c2c2a; border-radius:10px; padding:10px}
+  .air-stat .air-kicker{margin-bottom:4px}
+  .air-stat b{font-size:16px; font-family:ui-monospace,Menlo,Consolas,monospace}
+  .rwy-pick{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:10px}
+  .rwy-pick button{background:#141413; color:var(--ink); border:1px solid #3a3a37; border-radius:10px;
+                   padding:12px 0; font-weight:700; cursor:pointer}
+  .rwy-pick button.on{background:#ffb02e; color:#111110; border-color:#ffb02e}
   .spots{margin-top:8px}
   .spot{display:flex; justify-content:space-between; align-items:baseline; gap:14px;
         padding:14px 0; border-bottom:1px solid var(--rule); text-decoration:none}
@@ -188,15 +198,19 @@
 
   <section>
     <div class="sec-head"><h2>Airfield</h2><span>YMML · Melbourne</span></div>
-    <p class="wind" id="wind">Reading the wind…</p>
-    <figure>
-      <div id="map" class="schematic" role="img" aria-label="Schematic of Melbourne Airport runways, roads and spotting locations"></div>
-      <figcaption id="fig-caption">Airfield schematic from real coordinates. Amber is the runway in use; tap a spot for directions.</figcaption>
-    </figure>
-    <div class="rwy-pick" id="rwy-pick">
-      Runway in use:
-      <button data-rwy="AUTO" class="on">Auto (wind)</button><button data-rwy="16">16</button><button data-rwy="34">34</button><button data-rwy="27">27</button><button data-rwy="09">09</button>
+    <div class="air-head">
+      <div><div class="air-kicker" id="air-mode">Auto · wind</div><div class="air-rwy" id="air-rwy">RWY 16</div></div>
+      <div class="air-spot"><div class="air-kicker">Best spot</div><b id="air-spot">Sunbury Rd</b></div>
     </div>
+    <figure>
+      <div id="map" class="schematic" role="img" aria-label="Interactive schematic of Melbourne Airport runways, roads and spotting locations"></div>
+      <figcaption id="fig-caption">Tap a runway number to override, a spot for directions. Amber is the runway in use.</figcaption>
+    </figure>
+    <div class="air-stats" id="air-stats"></div>
+    <div class="rwy-pick" id="rwy-pick">
+      <button data-rwy="AUTO" class="on">AUTO</button><button data-rwy="16">RWY 16</button><button data-rwy="34">RWY 34</button><button data-rwy="27">RWY 27</button><button data-rwy="09">RWY 09</button>
+    </div>
+    <p class="wind" id="wind">Reading the wind…</p>
     <div class="spots" id="spots"></div>
   </section>
 
@@ -596,18 +610,25 @@ function drawSchematic(rwy){
   // 09/27
   s+='<line x1="'+X(144.822262)+'" y1="'+Y(-37.660738)+'" x2="'+X(144.848007)+'" y2="'+Y(-37.662300)+'" stroke="'+(ns?grey:amber)+'" stroke-width="15" stroke-linecap="round" '+(ns?'':'opacity="0.92"')+'/>';
   if(!ns)s+='<line x1="'+X(144.822262)+'" y1="'+Y(-37.660738)+'" x2="'+X(144.848007)+'" y2="'+Y(-37.662300)+'" stroke="#111110" stroke-width="2" stroke-dasharray="11 9"/>';
-  s+='<text x="'+(X(144.822262)-4)+'" y="'+(Y(-37.660738)-12)+'" fill="'+(rwy==="09"?amber:label)+'" font-size="11" font-weight="700">09</text>';
-  s+='<text x="'+(X(144.848007)-6)+'" y="'+(Y(-37.662300)-12)+'" fill="'+(rwy==="27"?amber:label)+'" font-size="11" font-weight="700">27</text>';
+  s+='<g data-rwy="09" style="cursor:pointer"><circle cx="'+X(144.822262)+'" cy="'+Y(-37.660738)+'" r="18" fill="transparent"/><text x="'+(X(144.822262)-4)+'" y="'+(Y(-37.660738)-12)+'" fill="'+(rwy==="09"?amber:label)+'" font-size="11" font-weight="700">09</text></g>';
+  s+='<g data-rwy="27" style="cursor:pointer"><circle cx="'+X(144.848007)+'" cy="'+Y(-37.662300)+'" r="18" fill="transparent"/><text x="'+(X(144.848007)-6)+'" y="'+(Y(-37.662300)-12)+'" fill="'+(rwy==="27"?amber:label)+'" font-size="11" font-weight="700">27</text></g>';
   // Terminal
   s+='<rect x="'+X(144.8435)+'" y="'+Y(-37.6715)+'" width="34" height="22" fill="#333331" rx="4"/>';
   s+='<text x="'+(X(144.8435)+17)+'" y="'+(Y(-37.6715)+38)+'" fill="#9a958a" font-size="8.5" text-anchor="middle" letter-spacing="1">TERMINAL</text>';
   // 16/34
   s+='<line x1="'+X(144.835007)+'" y1="'+Y(-37.653198)+'" x2="'+X(144.841003)+'" y2="'+Y(-37.685799)+'" stroke="'+(ns?amber:grey)+'" stroke-width="17" stroke-linecap="round" '+(ns?'opacity="0.92"':'')+'/>';
   if(ns)s+='<line x1="'+X(144.835007)+'" y1="'+Y(-37.653198)+'" x2="'+X(144.841003)+'" y2="'+Y(-37.685799)+'" stroke="#111110" stroke-width="2" stroke-dasharray="11 9"/>';
-  s+='<text x="'+(X(144.835007)-22)+'" y="'+(Y(-37.653198)+4)+'" fill="'+(rwy==="16"?amber:label)+'" font-size="13" font-weight="800">16</text>';
-  s+='<text x="'+(X(144.841003)+14)+'" y="'+(Y(-37.685799)+4)+'" fill="'+(rwy==="34"?amber:label)+'" font-size="13" font-weight="800">34</text>';
+  s+='<g data-rwy="16" style="cursor:pointer"><circle cx="'+X(144.835007)+'" cy="'+Y(-37.653198)+'" r="18" fill="transparent"/><text x="'+(X(144.835007)-22)+'" y="'+(Y(-37.653198)+4)+'" fill="'+(rwy==="16"?amber:label)+'" font-size="13" font-weight="800">16</text></g>';
+  s+='<g data-rwy="34" style="cursor:pointer"><circle cx="'+X(144.841003)+'" cy="'+Y(-37.685799)+'" r="18" fill="transparent"/><text x="'+(X(144.841003)+14)+'" y="'+(Y(-37.685799)+4)+'" fill="'+(rwy==="34"?amber:label)+'" font-size="13" font-weight="800">34</text></g>';
   // Arrival path arrow
-  s+='<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#7dd87d"/></marker></defs>';
+  s+='<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#7dd87d"/></marker>'
+    +'<marker id="wh" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#ffb02e"/></marker></defs>';
+  if(weather && weather.windDeg !== null){
+    const rad=(weather.windDeg+180)*Math.PI/180, cx=82, cy=282, len=52;
+    const x2=cx+Math.sin(rad)*len, y2=cy-Math.cos(rad)*len;
+    s+='<line x1="'+cx+'" y1="'+cy+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="#ffb02e" stroke-width="3.5" marker-end="url(#wh)"/><circle cx="'+cx+'" cy="'+cy+'" r="5" fill="#ffb02e"/>';
+    s+='<text x="52" y="322" fill="#ffb02e" font-size="9.5" letter-spacing="1">WIND '+String(weather.windDeg).padStart(3,"0")+'°</text>';
+  }
   const arrows={
     "16":[144.8325,-37.634,144.8346,-37.650],
     "34":[144.8428,-37.696,144.8414,-37.6885],
@@ -622,12 +643,17 @@ function drawSchematic(rwy){
     const active=sp.key===best;
     const anchor=sp.key==="sunbury"?"end":"start", dx=sp.key==="sunbury"?-14:14;
     const name=sp.name.replace(" viewing area","");
-    s+='<a href="'+sp.maps+'" target="_blank" rel="noopener"><circle cx="'+X(sp.lon)+'" cy="'+Y(sp.lat)+'" r="16" fill="transparent"/>'
+    s+='<a href="'+sp.maps+'" target="_blank" rel="noopener">'
+      +(active ? '<circle cx="'+X(sp.lon)+'" cy="'+Y(sp.lat)+'" r="17" fill="rgba(255,176,46,.18)"/>' : '')
+      +'<circle cx="'+X(sp.lon)+'" cy="'+Y(sp.lat)+'" r="16" fill="transparent"/>'
       +'<circle cx="'+X(sp.lon)+'" cy="'+Y(sp.lat)+'" r="9" fill="#111110" stroke="'+(active?amber:"#9a958a")+'" stroke-width="3"/>'
       +'<text x="'+(X(sp.lon)+dx)+'" y="'+(Y(sp.lat)+4)+'" fill="'+(active?"#f2f0ea":"#9a958a")+'" font-size="11.5" font-weight="700" text-anchor="'+anchor+'">'+esc(name)+'</text></a>';
   }
-  s+='<text x="356" y="22" fill="#9a958a" font-size="12" font-weight="800">N↑</text></svg>';
+  s+='<text x="14" y="22" fill="#9a958a" font-size="11" font-weight="700" letter-spacing="1">NORTH ↑</text></svg>';
   el.innerHTML=s;
+  el.querySelectorAll("[data-rwy]").forEach(g => g.addEventListener("click", () => {
+    runwayOverride = g.dataset.rwy; render();
+  }));
 }
 
 function renderAirfield(rwy){
@@ -644,6 +670,15 @@ function renderAirfield(rwy){
   }
   drawSchematic(rwy);
   const best = RUNWAYS[rwy].spot;
+  document.getElementById("air-mode").textContent = runwayOverride !== "AUTO" ? "Manual override" : "Auto · wind";
+  document.getElementById("air-rwy").textContent = "RWY " + rwy;
+  document.getElementById("air-spot").textContent = RUNWAYS[rwy].spotName.replace(" viewing area","").replace(" Road"," Rd");
+  const gustTxt = weather && weather.gustKt && weather.gustKt > weather.windKt + 2 ? " G" + weather.gustKt : "";
+  document.getElementById("air-stats").innerHTML = weather && weather.windDeg !== null
+    ? "<div class='air-stat'><div class='air-kicker'>Wind</div><b>" + String(weather.windDeg).padStart(3,"0") + "° @ " + weather.windKt + gustTxt + " KT</b></div>"
+      + "<div class='air-stat'><div class='air-kicker'>QNH</div><b>" + weather.qnh + " hPa</b></div>"
+      + "<div class='air-stat'><div class='air-kicker'>Temp</div><b>" + weather.temp + "°C</b></div>"
+    : "";
   document.getElementById("spots").innerHTML = SPOTS.map(s =>
     "<a class='spot' href='" + s.maps + "' target='_blank' rel='noopener'>" +
       "<span class='name'>" + esc(s.name) +
