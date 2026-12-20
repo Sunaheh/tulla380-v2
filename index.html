@@ -52,16 +52,25 @@
 
   .kicker{font-size:11.5px; font-weight:600; letter-spacing:.16em; text-transform:uppercase;
           color:var(--muted); margin:30px 0 8px}
-  .hero-flight{font-size:clamp(54px,15vw,76px); font-weight:800; letter-spacing:-.035em; line-height:.98}
-  .hero-flight .airline{display:block; font-size:17px; font-weight:600; letter-spacing:-.01em; color:var(--muted); margin-top:8px}
+  .hero-panel{background:#1b1b1a; border:1px solid #3a3a37; border-radius:14px; padding:16px 14px 14px;
+              box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06)}
+  .hero-cells{display:flex; gap:3px}
+  .hero-cells .hc{flex:1; height:74px; border-radius:4px; display:flex; align-items:center; justify-content:center;
+                  font-family:ui-monospace,Menlo,Consolas,monospace; font-size:clamp(38px,11vw,52px); font-weight:700;
+                  background:linear-gradient(#383836 49%,#222221 50%,#30302e 51%)}
+  .hero-cells .hc.sep{background:none; color:var(--muted); flex:0 0 16px}
+  .hero-cells.count .hc{height:62px; color:#ffd98a; font-size:clamp(30px,9vw,42px)}
+  .hc.flip{animation:hcflip .45s ease}
+  @keyframes hcflip{0%{transform:rotateX(0)}45%{transform:rotateX(88deg)}55%{transform:rotateX(88deg)}100%{transform:rotateX(0)}}
+  @media (prefers-reduced-motion: reduce){ .hc.flip{animation:none} }
+  .hero-flight .airline{display:block; font-size:17px; font-weight:600; letter-spacing:-.01em; color:var(--muted); margin-top:12px}
   .hero-route{font-size:18px; margin-top:10px}
   .hero-route b{font-weight:700}
   .hero-route .arrow{color:var(--accent); font-weight:700; padding:0 2px}
   .hero-route .reg{color:var(--muted); font-size:15px}
-  .countdown{font-size:clamp(42px,12vw,58px); font-weight:700; letter-spacing:-.03em;
-             line-height:1.05; margin-top:22px; font-variant-numeric:tabular-nums}
-  .countdown small{display:block; font-size:13px; font-weight:600; letter-spacing:.02em;
-                   color:var(--muted); margin-top:4px}
+  .countdown{margin-top:18px}
+  .countdown small{display:block; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+                   color:var(--muted); margin-top:8px}
   .sentence{font-size:16.5px; line-height:1.6; margin:16px 0 0}
   .sentence b{font-weight:700}
   .sentence .late{color:#ffb02e; font-weight:700}
@@ -413,6 +422,10 @@ function heroSentence(item, rwy){
   return lead + watch;
 }
 
+function heroCells(text, cls){
+  return "<div class='hero-cells " + (cls||"") + "'>" + [...text].map(ch =>
+    "<span class='hc" + (ch === ":" ? " sep" : "") + "'>" + (ch === " " ? "&nbsp;" : esc(ch)) + "</span>").join("") + "</div>";
+}
 function renderHero(next, rwy){
   const el = document.getElementById("hero");
   if(!next){ el.innerHTML = "<p class='sentence'>No movements left today.</p>"; return; }
@@ -428,11 +441,12 @@ function renderHero(next, rwy){
   el.innerHTML =
     "<div class='kicker'>Next movement · " + (next.type === "ARR" ? "Arrival" : "Departure") +
       (next.tomorrow ? " · tomorrow" : "") + "</div>" +
-    "<div class='hero-flight'>" + esc(next.flight) +
+    "<div class='hero-panel'>" +
+    "<div class='hero-flight'>" + heroCells((next.flight + "      ").slice(0,6)) +
       "<span class='airline'>" + esc(next.airline || "") + "</span></div>" +
     "<div class='hero-route'>" + route + reg + callsign + "</div>" +
-    "<div class='countdown' id='countdown'>" + fmtCountdown(next.until) +
-      "<small>" + countLabel + "</small></div>" +
+    "<div class='countdown' id='countdown'>" + heroCells(fmtCountdown(next.until), "count") +
+      "<small>" + countLabel + "</small></div></div>" +
     "<p class='sentence'>" + heroSentence(next, rwy) + "</p>" +
     "<div class='hero-links'>" +
       "<a href='https://www.flightradar24.com/data/flights/" + esc(next.flight.toLowerCase()) +
@@ -657,7 +671,20 @@ function render(force){
     renderAirfield(rwy);
   } else if(next){
     const cd = document.getElementById("countdown");
-    if(cd) cd.firstChild.textContent = fmtCountdown(next.until);
+    if(cd){
+      const str = fmtCountdown(next.until);
+      const cells = cd.querySelectorAll(".hc");
+      if(cells.length === str.length){
+        [...str].forEach((ch,i)=>{
+          if(cells[i].textContent !== ch){
+            cells[i].textContent = ch;
+            cells[i].classList.remove("flip"); void cells[i].offsetWidth; cells[i].classList.add("flip");
+          }
+        });
+      } else {
+        cd.firstChild.outerHTML = heroCells(str, "count");
+      }
+    }
   }
 }
 
