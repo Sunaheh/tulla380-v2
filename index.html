@@ -560,7 +560,7 @@ function renderTimetable(items, next){
 function drawSchematic(rwy){
   const el = document.getElementById("map");
   if(!el) return;
-  const lat0=-37.686, lat1=-37.632, lon0=144.795, lon1=144.885, W=380, H=340;
+  const lat0=-37.698, lat1=-37.630, lon0=144.795, lon1=144.885, W=380, H=340;
   const X=lon=>(lon-lon0)/(lon1-lon0)*W, Y=lat=>(lat1-lat)/(lat1-lat0)*H;
   const P=(lat,lon)=>X(lon).toFixed(1)+","+Y(lat).toFixed(1);
   const ns = (rwy==="16"||rwy==="34");
@@ -573,7 +573,7 @@ function drawSchematic(rwy){
     if(txt)s+='<text x="'+lx+'" y="'+ly+'" fill="'+label+'" font-size="9.5" letter-spacing="1" text-anchor="'+(anchor||"start")+'">'+txt+'</text>';
   };
   road([[-37.637,144.800],[-37.641,144.822],[-37.644,144.840],[-37.650,144.858],[-37.660,144.872]],"SUNBURY RD",52,26);
-  road([[-37.692,144.810],[-37.6908,144.8444],[-37.689,144.868]],"OPERATIONS RD",36,322);
+  road([[-37.692,144.810],[-37.6908,144.8444],[-37.689,144.868]],"OPERATIONS RD",36,300);
   road([[-37.660,144.872],[-37.672,144.862],[-37.684,144.856],[-37.700,144.862]],"TULLAMARINE FWY",330,250,"middle");
   road([[-37.650,144.858],[-37.660,144.850],[-37.672,144.848],[-37.684,144.856]],"AIRPORT DR",318,120,"middle");
   // 09/27
@@ -593,7 +593,7 @@ function drawSchematic(rwy){
   s+='<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#7dd87d"/></marker></defs>';
   const arrows={
     "16":[144.8325,-37.634,144.8346,-37.650],
-    "34":[144.8425,-37.700,144.8414,-37.689],
+    "34":[144.8428,-37.696,144.8414,-37.6885],
     "27":[144.878,-37.6628,144.852,-37.6624],
     "09":[144.800,-37.6602,144.818,-37.6606]
   };
